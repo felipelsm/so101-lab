@@ -91,6 +91,41 @@ def move_to_pose(bus, desired_position, duration):
         print(present_pos)
 
         time.sleep(0.02)  # 50 Hz loop
+
+
+def move_to_pose_cubic(bus, desired_position, duration):
+    start_time = time.time()
+    starting_pose = bus.sync_read("Present_Position")
+
+    # Cubic coefficients stored in a dictionary similar to starting_position 
+    a0 = starting_pose
+    a1 = {joint: 0.0 for joint in starting_pose}
+    a2 = {joint:  3*(desired_position[joint] - starting_pose[joint])/duration**2 for joint in starting_pose}
+    a3 = {joint: -2*(desired_position[joint] - starting_pose[joint])/duration**3 for joint in starting_pose}
+
+    def cubic_interpolation(t, joint):
+        tlim = min(max(t, 0), duration)
+        pos = a0[joint] + a1[joint]*tlim + a2[joint]*(tlim**2) + a3[joint]*(tlim**3)
+        return pos
+    
+    while True:
+        t = time.time() - start_time
+        if t > duration:
+            break
+
+        # Interpolate each joint
+        position_dict = {}
+        velocity_dict = {}
+        position_dict = {joint: cubic_interpolation(t, joint) for joint in desired_position}
+
+        # Send command
+        bus.sync_write("Goal_Position", position_dict, normalize=True)
+
+        # Read back
+        present_pos = bus.sync_read("Present_Position")
+        print(present_pos)
+
+        time.sleep(0.02)  # 50 Hz loop
     
 def hold_position(bus, duration):
     start_time = time.time()
@@ -183,7 +218,7 @@ def plot_data(df):
     plt.tight_layout(rect=[0, 0.03, 1, 0.95])
     plt.show()
 
-def pick_up_block(bus, block_position, move_to_duration):
+def pick_up_block(bus, block_position, move_to_duration, interpolation=move_to_pose):
     
     # Offset from the center of the block to the end-effector target
     gripper_target = get_gripper_target(block_position)
@@ -194,26 +229,26 @@ def pick_up_block(bus, block_position, move_to_duration):
     block_raised[2] += 0.05  # raise block height amount
     block_configuration_raised = get_inverse_kinematics(block_raised)
     block_configuration_raised['gripper'] = 50
-    move_to_pose(bus, block_configuration_raised, move_to_duration)
+    interpolation(bus, block_configuration_raised, move_to_duration)
     
     # Move down to block with gripper open
     block_configuration = get_inverse_kinematics(gripper_target)
     block_configuration['gripper'] = 50
-    move_to_pose(bus, block_configuration, 1.0)
+    interpolation(bus, block_configuration, 1.0)
     
     # Close gripper
     block_configuration_closed = block_configuration.copy()
     block_configuration_closed['gripper'] = 5
-    move_to_pose(bus, block_configuration_closed, 1.0)
+    interpolation(bus, block_configuration_closed, 1.0)
 
     # Lift up again
     block_configuration_raised['gripper'] = 5
-    move_to_pose(bus, block_configuration_raised, 1.0)
+    interpolation(bus, block_configuration_raised, 1.0)
 
     return bus
 
 
-def place_block(bus, target_position, move_to_duration):
+def place_block(bus, target_position, move_to_duration, interpolation=move_to_pose):
     
     # Offset from the center of the block to the end-effector target
     gripper_target = get_gripper_target(target_position)
@@ -223,20 +258,20 @@ def place_block(bus, target_position, move_to_duration):
     block_raised[2] += 0.05  # raise 1 inch
     block_configuration_raised = get_inverse_kinematics(block_raised)
     block_configuration_raised['gripper'] = 5
-    move_to_pose(bus, block_configuration_raised, move_to_duration)
+    interpolation(bus, block_configuration_raised, move_to_duration)
     
     # Move down to block
     block_configuration = get_inverse_kinematics(gripper_target)
     block_configuration['gripper'] = 5
-    move_to_pose(bus, block_configuration, 1.0)
+    interpolation(bus, block_configuration, 1.0)
     
     # Open gripper 
     block_configuration_open = block_configuration.copy()
     block_configuration_open['gripper'] = 50
-    move_to_pose(bus, block_configuration_open, 1.0)
+    interpolation(bus, block_configuration_open, 1.0)
     
     # Return to raised position
     block_configuration_raised['gripper'] = 50
-    move_to_pose(bus, block_configuration_raised, 1.0)
+    interpolation(bus, block_configuration_raised, 1.0)
 
     return bus

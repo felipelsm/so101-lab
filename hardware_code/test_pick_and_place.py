@@ -1,5 +1,5 @@
 import time
-from so101_utils import load_calibration, move_to_pose, hold_position, setup_motors
+from so101_utils import load_calibration, move_to_pose, move_to_pose_cubic, hold_position, setup_motors
 from so101_inverse_kinematics import get_inverse_kinematics
 import sys
 
@@ -50,27 +50,27 @@ hold_position(bus, hold_time)
 move_to_pose(bus, home_configuration, move_time)
 hold_position(bus, hold_time)
 
-# Move to desired
-pick_up_block(bus, block_position_1, move_time)
-# Hold position for "hold_time" seconds
-hold_position(bus, hold_time)
-# Move back to starting position
-place_block(bus, stack_1, move_time)
+def home(interpolation=move_to_pose):
+    interpolation(bus, home_configuration, move_time)
+    hold_position(bus, hold_time)
 
-hold_position(bus, hold_time)
-move_to_pose(bus, home_configuration, move_time)
-hold_position(bus, hold_time)
+def pick_place(block_pos, stack_pos, interpolation=move_to_pose):
+    pick_up_block(bus, block_pos, move_time, interpolation)
+    hold_position(bus, hold_time)
+    place_block(bus, stack_pos, move_time, interpolation)
+    hold_position(bus, hold_time)
 
-# Move to desired
-pick_up_block(bus, block_position_2, move_time)
-# Hold position for "hold_time" seconds
-hold_position(bus, hold_time)
-# Move back to starting position
-place_block(bus, stack_2, move_time)
+home()
+pick_place(block_position_1, stack_1)
+home()
+pick_place(block_position_2, stack_2)
+home()
 
-hold_position(bus, hold_time)
-move_to_pose(bus, home_configuration, move_time)
-hold_position(bus, hold_time)
+home(move_to_pose_cubic)
+pick_place(block_position_1, stack_1, move_to_pose_cubic)
+home(move_to_pose_cubic)
+pick_place(block_position_2, stack_2, move_to_pose_cubic)
+home(move_to_pose_cubic)
 
 # Before terminating the program, disable torque on the motors
 bus.disable_torque()
