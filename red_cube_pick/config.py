@@ -40,37 +40,44 @@ MIN_ASPECT = 0.6       # short side / long side (a square ~ 1.0; the red tape st
 # at z = 50 mm the reachable x range is roughly 130-280 mm at y = 0.
 LOOK_Z = 50.0
 HOME_XYZ = (200.0, 0.0, 50.0)
-# Look poses visited in order while searching. All reachable top-down at LOOK_Z.
-SEARCH_XY = [(200, 0), (200, 60), (200, -60), (160, 0), (240, 0)]
-# Workspace box the servo loop is never allowed to leave (keeps IK inside joint limits)
-WORKSPACE_X = (120.0, 270.0)
-WORKSPACE_Y = (-110.0, 110.0)
+
+# ---------------- workspace: the full ring around the arm ----------------
+# REPLACE your old SEARCH_XY, WORKSPACE_X and WORKSPACE_Y lines with this block.
+# With the gripper pointing down, your IK reaches a ring around the shoulder_pan axis
+# (38.8 mm in front of the base origin): radius ~84-246 mm at LOOK_Z, at any pan angle.
+# The IK keeps the gripper (and camera) facing the same way at every pan angle, so the J
+# from calibrate.py works all around the ring.
+WORKSPACE_R = (100.0, 240.0)   # allowed radius from the pan axis (mm), with a safety margin
+WORKSPACE_DEG = 95.0           # allowed angle to each side of straight ahead (pan limit ~110)
+# Look poses on a circle of radius 165 mm around the pan axis, every 35 deg, from the front
+# outwards. Each view covers ~20 x 15 cm of table, so together they cover the whole ring.
+SEARCH_XY = [(204, 0), (174, 95), (174, -95), (95, 155), (95, -155), (24, 164), (24, -164)]
 
 # ---------------- motion ----------------
-INTERP_STEPS = 25      # a move is split into this many small joint steps
+INTERP_STEPS = 10      # a move is split into this many small joint steps
 STEP_DT = 0.02         # seconds between those steps
 JOINT_TOL_DEG = 2.0    # "arrived" when every joint is within this of its target
-MOVE_TIMEOUT = 3.0     # give up waiting after this (sag may stop it reaching exactly)
-SETTLE_S = 0.4         # extra wait after arriving so vibration dies before a picture
+MOVE_TIMEOUT = 0.3     # give up waiting after this (sag may stop it reaching exactly)
+SETTLE_S = 0.15         # extra wait after arriving so vibration dies before a picture
 MAX_JOINT_SPEED_DEG_S = 60.0   # real arm: big moves are slowed so no joint goes faster than this
-MIN_Z_MM = 0.0         # real arm: refuse any target below this tool height (table at 0)
+MIN_Z_MM = -40.0         # real arm: refuse any target below this tool height (table at 0)
 
 # ---------------- gripper (0..100, like your code) ----------------
 # In the sim, 50 swings the moving jaw out horizontally; 25 already clears a 28.5 mm block.
-GRIPPER_OPEN = 25.0
+GRIPPER_OPEN = 40.0
 GRIPPER_CLOSED = 0.0
-GRIPPER_EMPTY_BELOW = 2.0   # closed on nothing reads ~0; on the 28.5 mm block ~4 in the sim. Re-measure on the real arm.
+GRIPPER_EMPTY_BELOW = 12.0   # closed on nothing reads ~0; on the 28.5 mm block ~4 in the sim. Re-measure on the real arm.
 
 # ---------------- feedback loop ----------------
-GAIN = 0.6             # fraction of the estimated correction applied per step
-TOL_PX = 4             # "centred" within this many px of the grasp pixel (~3 mm at 1.2-1.4 px/mm)
-STABLE_LOOKS = 3       # ... on this many consecutive looks
+GAIN = 0.75             # fraction of the estimated correction applied per step
+TOL_PX = 10             # "centred" within this many px of the grasp pixel (~3 mm at 1.2-1.4 px/mm)
+STABLE_LOOKS = 2       # ... on this many consecutive looks
 MAX_STEP_MM = 30       # never move more than this in one step
 MAX_ITERS = 25         # give up after this many look-move cycles
-GATE_PX = 80           # once locked on, ignore red blobs farther than this from the last one
+GATE_PX = 200           # once locked on, ignore red blobs farther than this from the last one
 
 # ---------------- pick ----------------
-GRASP_Z = 5.0          # tool point height for the grasp (fingertips ~5-8 mm above the table)
+GRASP_Z = 0.0          # tool point height for the grasp (fingertips ~5-8 mm above the table)
 APPROACH_MM = 25.0     # pause this far above the grasp height before the final descent
 
 # ---------------- wrist alignment (turn the jaws square to a rotated cube) ----------------
@@ -99,3 +106,19 @@ RELEASE_WAIT_S = 1.0           # after closing, wait this long for the person to
 MOVED_ABORT_PX = 15            # if the cube moved this much before the descent, start over
 
 CALIB_FILE = f"calib_{DETECTOR}.json"   # the grasp pixel depends on the detector, so one per detector
+
+# ---------------- endless loop + throw (loop_pick.py) ----------------
+THROW_CHANCE = 0.5          # 0..1: chance of throwing the cube instead of putting it down
+# Put-down spots (x, y mm), one picked at random each time. Spread around the ring, all
+# reachable and inside the search area, so the next search finds the cube again.
+DROP_SPOTS = [(166, 59), (166, -59), (161, 146), (161, -146), (83, 164), (83, -164)]
+DROP_ABOVE_MM = 10.0        # let go this far above the grasp height
+NO_CUBE_WAIT_S = 1.5        # nothing found: wait this long, then search again
+# Sideways sling throw, in JOINT angles (degrees), because the IK can't go above ~80 mm.
+# Arm pose held during the swing: stretched out (~34 cm reach) and ~20 cm above the table.
+THROW_ARM = dict(shoulder_lift=-20.0, elbow_flex=10.0, wrist_flex=30.0)
+THROW_PAN_START = -60.0     # wind-up angle of shoulder_pan
+THROW_PAN_END = 60.0        # the swing goes from START to END (cube flies toward the END side)
+THROW_TIME_S = 0.5          # swing duration. Start SLOW (0.8), then go lower for a harder throw
+THROW_RELEASE_AT = 0.45     # open the gripper this far through the swing (0..1). The gripper
+                            # takes ~0.05-0.1 s to open, so release a bit before the middle

@@ -66,4 +66,5 @@ if __name__ == "__main__":
         run(arm, cam, calib)
     finally:
         arm.move_to(*HOME_XYZ)
+        arm.set_gripper(GRIPPER_OPEN, wait=0.8)
         arm.close(); cam.release()
