@@ -1,0 +1,6 @@
+# Red-cube training data rendered by red_cube_pick/sim/make_dataset.py
+# No 'path:' line, so Ultralytics uses this file's folder as the dataset root.
+train: images/train
+val: images/val
+names:
+  0: red_cube
