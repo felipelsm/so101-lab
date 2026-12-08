@@ -1,0 +1,2 @@
+RIGHT(LEADER) - '/dev/ttyACM1'
+LEFT(FOLLOWER) - '/dev/ttyACM0'

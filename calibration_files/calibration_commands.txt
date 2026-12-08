@@ -1,0 +1,24 @@
+>>> PORT-FINDING
+lerobot-find-port
+
+
+
+>>> ARM_CALIBRATION:
+lerobot-calibrate --robot.type=so101_leader --robot.port=/dev/ttyACM1 --robot.id=leader0
+lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/ttyACM0 --robot.id=follow0
+
+lerobot-calibrate \
+    --robot.type=so101_follower \ # <- The type of your robot (leader/follower)
+    --robot.port=/dev/ttyACM1 \ # <- The port of your robot
+    --robot.id=follow0 # <- Give the robot a unique name
+
+
+
+>>> TELEOPERATION
+python lerobot-teleoperate \
+ --robot.type=so101_follower \
+ --robot.port=/dev/ttyACM1 \ # <- The port of your follower arm robot
+ --robot.id=follow0 \ # <- The unique name of your follower arm
+ --teleop.type=so101_leader \
+ --teleop.port=/dev/ttyACM0 \  # <- The port of your leader arm robot
+ --teleop.id=leader0 # <- The unique name of your leader arm
